@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { FileText, Image as ImageIcon, Download, Trash2 } from 'lucide-react';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import { uploadUrl } from '../utils/api';
 
 /** Cross-tab + in-app: Faculty list refetches when a student is removed from DB */
 const STUDENT_DELETED_EVENT = 'studentRecordDeleted';
@@ -29,7 +30,7 @@ const DocumentCard = ({ title, file, type }) => (
         <h4 className="text-sm font-medium text-gray-900">{title}</h4>
         {type === 'document' && file && (
           <a
-            href={`/uploads/${file}`}
+            href={uploadUrl(file)}
             target="_blank"
             rel="noopener noreferrer"
             className="text-indigo-600 hover:text-indigo-800"
@@ -42,9 +43,9 @@ const DocumentCard = ({ title, file, type }) => (
       <div className="mt-2">
         {type === 'image' ? (
           file ? (
-            <a href={`/uploads/${file}`} target="_blank" rel="noopener noreferrer">
+            <a href={uploadUrl(file)} target="_blank" rel="noopener noreferrer">
               <img
-                src={`/uploads/${file}`}
+                src={uploadUrl(file)}
                 alt={title}
                 className="h-32 w-full object-cover rounded"
               />
@@ -60,7 +61,7 @@ const DocumentCard = ({ title, file, type }) => (
             <div className="text-center">
               <FileText className="h-8 w-8 mx-auto text-gray-400" />
               <a
-                href={`/uploads/${file}`}
+                href={uploadUrl(file)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2 inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800"
@@ -293,7 +294,7 @@ const StudentDetailsPage = () => {
                 <div className="relative">
                   <img
                     className="h-16 w-16 rounded-xl object-cover border-4 border-white shadow-md"
-                    src={`/uploads/${student.studentPhoto}`}
+                    src={uploadUrl(student.studentPhoto)}
                     alt={student.studentName}
                   />
                   <div className="absolute -bottom-1 -right-1 bg-blue-500 text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-white">

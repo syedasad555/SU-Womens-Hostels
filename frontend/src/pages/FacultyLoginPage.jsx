@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, User } from 'lucide-react';
+import { apiUrl } from '../utils/api';
 
 const INPUT_CLASS =
   'block w-full pl-11 pr-4 py-3 text-sm border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-[box-shadow,border-color] duration-150 ease-out placeholder-slate-400 shadow-inner';
@@ -65,7 +66,7 @@ const FacultyLoginPage = ({ onClose }) => {
   }, []);
 
   const postJson = async (url, body) => {
-    const response = await fetch(url, {
+    const response = await fetch(apiUrl(url), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -175,7 +176,7 @@ const FacultyLoginPage = ({ onClose }) => {
     try {
       setError('');
       
-      const response = await fetch('/api/auth/faculty/login', {
+      const response = await fetch(apiUrl('/api/auth/faculty/login'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

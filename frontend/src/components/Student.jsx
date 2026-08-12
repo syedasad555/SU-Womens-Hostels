@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Camera, User, FileText, CreditCard, CheckCircle2, Clock, ChevronRight, ChevronLeft, ChevronDown, Upload, Heart, Home, GraduationCap, Users, AlertCircle, Loader2, X } from 'lucide-react';
 import ConfirmationDialog from './ConfirmationDialog';
+import { apiUrl } from '../utils/api';
 
 function normalizePhoneDigits(value) {
   if (value === undefined || value === null) return '';
@@ -687,7 +688,7 @@ const StudentRegister = ({ onRegistered }) => {
 
 
       // Send data to backend API
-      const response = await fetch('/api/students', {
+      const response = await fetch(apiUrl('/api/students'), {
         method: 'POST',
         body: formDataToSend,
         // Don't set Content-Type header, let the browser set it with the correct boundary
