@@ -159,7 +159,7 @@ const Loading = () => {
 
                   {/* Logo with enhanced shadow */}
                   <motion.img
-                    src="/logo/logo.jpeg"
+                    src="/logo/vrsiddhartha-logo.png"
                     alt="SU Logo"
                     className="w-3/4 h-3/4 object-contain relative z-10"
                     style={{

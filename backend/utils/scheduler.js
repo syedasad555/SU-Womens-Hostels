@@ -1,5 +1,5 @@
 import cron from 'node-cron';
-import { sendDailyMealReport } from '../controllers/mealController.js';
+import { cleanupOldMealSelections, sendDailyMealReport } from '../controllers/mealController.js';
 
 /**
  * Embedded meal-report scheduler.
@@ -31,6 +31,22 @@ const scheduleMealReportEmails = () => {
     '0 18 * * 6',
     () => {
       void runReport('Saturday');
+    },
+    { timezone: 'Asia/Kolkata' }
+  );
+
+  // Cleanup old meal selections once daily at 00:15 IST.
+  cron.schedule(
+    '15 0 * * *',
+    async () => {
+      try {
+        const result = await cleanupOldMealSelections();
+        if (!result.success) {
+          console.error('Meal cleanup failed:', result.error);
+        }
+      } catch (error) {
+        console.error('Error during meal cleanup:', error.message);
+      }
     },
     { timezone: 'Asia/Kolkata' }
   );

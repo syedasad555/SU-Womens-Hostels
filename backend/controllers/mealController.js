@@ -7,10 +7,27 @@ import { todayDateOnly } from '../utils/queryHelpers.js';
 const MEAL_BLOCKED_OUTING_MSG =
   'You are on the Outgoing Services list and cannot select meals until you are removed from that list.';
 
-const MEAL_WINDOW_TZ = 'Asia/Kolkata';
-const MEAL_WINDOW_START_HOUR = 6;
-const MEAL_WINDOW_END_HOUR = 18;
-const MEAL_SELECTION_DAYS = new Set([2, 6]);
+const MEAL_WINDOW_TZ = String(process.env.MEAL_SELECTION_TIMEZONE || 'Asia/Kolkata').trim();
+
+function readHourEnv(name, fallback) {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value >= 0 && value <= 23 ? value : fallback;
+}
+
+function readSelectionDays() {
+  const raw = String(process.env.MEAL_SELECTION_DAYS || '2,6').trim();
+  const days = raw
+    .split(',')
+    .map((value) => Number(String(value).trim()))
+    .filter((value) => Number.isInteger(value) && value >= 0 && value <= 6);
+
+  return new Set(days.length > 0 ? days : [2, 6]);
+}
+
+const MEAL_WINDOW_START_HOUR = readHourEnv('MEAL_SELECTION_START_HOUR', 6);
+const MEAL_WINDOW_END_HOUR = readHourEnv('MEAL_SELECTION_END_HOUR', 18);
+const MEAL_SELECTION_DAYS = readSelectionDays();
+const MEAL_RETENTION_DAYS = Math.max(1, Number(process.env.MEAL_SELECTION_RETENTION_DAYS || 2));
 
 function getMealWindowParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -117,6 +134,43 @@ export const sendDailyMealReport = async () => {
     return { success: true, data: report };
   } catch (error) {
     console.error('Error generating meal report:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+function dateOnlyInTz(date = new Date(), timeZone = MEAL_WINDOW_TZ) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // fallback below
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+export const cleanupOldMealSelections = async () => {
+  try {
+    const now = new Date();
+    const cutoffDate = new Date(now.getTime() - (MEAL_RETENTION_DAYS * 24 * 60 * 60 * 1000));
+    const cutoff = dateOnlyInTz(cutoffDate, MEAL_WINDOW_TZ);
+
+    // `date` is stored as YYYY-MM-DD string; lexicographic compare is valid.
+    const result = await MealSelection.deleteMany({ date: { $lt: cutoff } });
+    const deletedCount = Number(result?.deletedCount || 0);
+    if (deletedCount > 0) {
+      console.log(`[meal-cleanup] Deleted ${deletedCount} meal selections older than ${cutoff} (${MEAL_RETENTION_DAYS} days retention).`);
+    }
+    return { success: true, deletedCount, cutoff };
+  } catch (error) {
+    console.error('Error cleaning old meal selections:', error);
     return { success: false, error: error.message };
   }
 };

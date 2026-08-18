@@ -91,7 +91,6 @@ export const notifyOutingParents = async (req, res) => {
     if (Number.isNaN(outDt.getTime()) || Number.isNaN(inDt.getTime())) return res.status(400).json({ success: false, message: 'Invalid date-time values.' });
 
     const outStr = formatOutingDate(outDt); const inStr = formatOutingDate(inDt);
-    const message = buildSalesquaredOutingMessage(outStr, inStr);
     const results = [];
 
     for (const { roll, block } of entries) {
@@ -107,10 +106,25 @@ export const notifyOutingParents = async (req, res) => {
       }
 
       try {
+        const message = buildSalesquaredOutingMessage(student, outStr, inStr);
         const sms = await sendSalesquaredSms(digits, message);
         const data = sms.data ?? {};
         const apiMessage = Array.isArray(data.message) ? data.message.join(' ') : data.message;
-        results.push({ rollNumber: student.rollNumber, studentName: student.studentName, studentPhone, parentPhone: student.parentPhone, block, ok: sms.ok, feedback: sms.ok ? (apiMessage || 'Sent') : (sms.error || JSON.stringify(data)), requestId: data.request_id ?? data.requestId ?? data.sid, httpStatus: sms.httpStatus });
+        const gatewayRequestId = data.Msg_requestid ?? data.msg_requestid ?? data.request_id ?? data.requestId ?? data.sid;
+        const gatewayMsgId = data.messages?.[0]?.Msg_id ?? data.messages?.[0]?.msg_id ?? data.Msg_id ?? data.msg_id;
+        const acceptedFeedback = apiMessage || 'Accepted by SMS gateway; final delivery depends on DLT/operator.';
+        results.push({
+          rollNumber: student.rollNumber,
+          studentName: student.studentName,
+          studentPhone,
+          parentPhone: student.parentPhone,
+          block,
+          ok: sms.ok,
+          feedback: sms.ok ? acceptedFeedback : (sms.error || JSON.stringify(data)),
+          requestId: gatewayRequestId,
+          messageId: gatewayMsgId,
+          httpStatus: sms.httpStatus,
+        });
       } catch (err) {
         console.error('SaleSquared SMS error:', err);
         results.push({ rollNumber: student.rollNumber, studentName: student.studentName, studentPhone, parentPhone: student.parentPhone, block, ok: false, feedback: err.message || 'SMS request failed.' });
@@ -126,7 +140,7 @@ export const notifyOutingParents = async (req, res) => {
         permissionId: permission._id, rollNumber: String(r.rollNumber || '').trim().toUpperCase(),
         studentName: r.studentName || '', studentPhone: r.studentPhone || '', parentPhone: r.parentPhone || '',
         block: r.block != null ? String(r.block) : '', ok: !!r.ok, feedback: r.feedback || '',
-        requestId: r.requestId || '', httpStatus: r.httpStatus ?? null,
+        requestId: r.requestId || '', messageId: r.messageId || '', httpStatus: r.httpStatus ?? null,
       })));
       permissionPlain = await loadPermissionWithMembers(permission._id);
     } catch (e) { console.error('Failed to save outing permission:', e); }

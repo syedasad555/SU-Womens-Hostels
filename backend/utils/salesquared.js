@@ -94,7 +94,7 @@ function formatSalesquaredError(data, httpStatus) {
 
 function isSalesquaredAccepted(data, httpStatus) {
   if (httpStatus < 200 || httpStatus >= 300) return false;
-  if (!data || typeof data !== 'object') return true;
+  if (!data || typeof data !== 'object') return false;
 
   const status = String(data.status ?? data.Status ?? '').toLowerCase();
   if (status === 'error' || status === 'failed' || status === 'failure') return false;
@@ -102,16 +102,20 @@ function isSalesquaredAccepted(data, httpStatus) {
   const errorCode = String(data.error_code ?? data.errcode ?? '').trim();
   if (errorCode && errorCode !== '0') return false;
 
+  const msgRequestId = data.Msg_requestid ?? data.msg_requestid ?? data.request_id ?? data.requestId;
+  const msgId = data.messages?.[0]?.Msg_id ?? data.messages?.[0]?.msg_id ?? data.Msg_id ?? data.msg_id;
   const total = Number(data.Total_numbers);
   const valid = Number(data.Valid_numbers);
   if (Number.isFinite(total) && total > 0 && Number.isFinite(valid) && valid === 0) {
     return false;
   }
 
-  if (status === 'success') return true;
+  if (status === 'success' || status === 'accepted' || status === 'queued' || status === 'submitted') return true;
   if (errorCode === '0') return true;
+  if (msgRequestId || msgId) return true;
+  if (Number.isFinite(total) && Number.isFinite(valid) && valid > 0) return true;
 
-  return true;
+  return false;
 }
 
 function appendIfSet(params, key, envName) {
@@ -150,12 +154,33 @@ export function buildSalesquaredRegistrationMessage(student) {
   return `SAHE Hostelers: Dear Parent, ${name}'s hostel registration is confirmed. Year: ${year}. ID: ${id}. Thank you.`;
 }
 
-export function buildSalesquaredOutingMessage(outStr, inStr) {
+export function buildSalesquaredOutingMessage(student, outStr, inStr) {
   const template = trimEnv(process.env.SALESQUARED_OUTING_TEMPLATE);
+  const name = String(student?.studentName || 'Student').trim();
+  const rollNumber = student?.rollNumber
+    ? String(student.rollNumber).trim()
+    : 'N/A';
   if (template) {
-    return renderSalesquaredTemplate(template, { out: outStr, in: inStr });
+    // Some DLT templates use repeated generic token {#alphanumeric#}.
+    // Replace in order: name, roll, outing, return, then repeat.
+    if (template.includes('{#alphanumeric#}')) {
+      const ordered = [name, rollNumber, outStr, inStr];
+      let idx = 0;
+      return template.replace(/\{#alphanumeric#\}/gi, () => {
+        const value = ordered[idx % ordered.length];
+        idx += 1;
+        return value;
+      }).trim();
+    }
+    return renderSalesquaredTemplate(template, {
+      name,
+      roll: rollNumber,
+      rollNumber,
+      out: outStr,
+      in: inStr,
+    });
   }
-  return `Your Child had taken permission for outing from ${outStr} and until ${inStr} dates.`;
+  return `Dear Parent, your ward ${name} (Roll No: ${rollNumber}) has been granted outing permission from ${outStr} to ${inStr}.`;
 }
 
 async function sendSalesquaredToNumber(toNumber, message) {

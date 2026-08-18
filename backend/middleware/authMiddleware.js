@@ -6,6 +6,13 @@ function jwtSecret() {
   return process.env.JWT_SECRET || 'fallback_secret_key_for_development';
 }
 
+function normalizeBearerToken(token) {
+  if (token == null) return '';
+  const t = String(token).trim();
+  // If frontend accidentally stored JSON/stringified token, it may come with quotes.
+  return t.replace(/^["']+|["']+$/g, '');
+}
+
 async function loadUserFromToken(decoded) {
   const id = String(decoded.id ?? '').trim();
   if (!id) return null;
@@ -25,7 +32,7 @@ const protect = async (req, res, next) => {
   }
 
   try {
-    const token = req.headers.authorization.split(' ')[1];
+    const token = normalizeBearerToken(req.headers.authorization.split(' ')[1]);
     const decoded = jwt.verify(token, jwtSecret());
     req.user = await loadUserFromToken(decoded);
     if (!req.user) {
@@ -44,7 +51,7 @@ const protectFaculty = async (req, res, next) => {
   }
 
   try {
-    const token = req.headers.authorization.split(' ')[1];
+    const token = normalizeBearerToken(req.headers.authorization.split(' ')[1]);
     const decoded = jwt.verify(token, jwtSecret());
 
     if (decoded.type !== 'faculty') {
@@ -80,7 +87,7 @@ const protectAdmin = async (req, res, next) => {
   }
 
   try {
-    const token = req.headers.authorization.split(' ')[1];
+    const token = normalizeBearerToken(req.headers.authorization.split(' ')[1]);
     const decoded = jwt.verify(token, jwtSecret());
 
     if (decoded.type !== 'admin' || decoded.role !== 'admin') {

@@ -14,7 +14,7 @@ const studentSchema = new Schema(
     branch:      { type: String, required: true },
     year:        { type: String, enum: ['1st Year', '2nd Year', '3rd Year', '4th Year'], required: true },
     section:     { type: String, required: true },
-    rollNumber:  { type: String, default: null, sparse: true },
+    rollNumber:  { type: String, default: null, unique: true, sparse: true },
     cgpa:        { type: String, default: null },
     backlogs:    { type: String, enum: ['yes', 'no'], default: 'no' },
     backlogCount:{ type: Number, default: 0 },
@@ -43,8 +43,6 @@ const studentSchema = new Schema(
   },
   { timestamps: true }
 );
-
-studentSchema.index({ rollNumber: 1 }, { unique: true, sparse: true });
 
 /* ─── Faculty ─────────────────────────────────────────────────── */
 const facultySchema = new Schema(
@@ -126,6 +124,7 @@ const outingPermissionMemberSchema = new Schema(
     ok:           { type: Boolean, default: false },
     feedback:     { type: String, default: '' },
     requestId:    { type: String, default: '' },
+    messageId:    { type: String, default: '' },
     httpStatus:   { type: Number, default: null },
   },
   { timestamps: true }
