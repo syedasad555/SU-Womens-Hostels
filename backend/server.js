@@ -4,7 +4,8 @@ import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import connectDB, { sequelize } from './config/db.js';
+import mongoose from 'mongoose';
+import connectDB from './config/db.js';
 import { validateProductionEnv } from './config/validateEnv.js';
 import { ensureUploadsDir, UPLOADS_DIR } from './config/uploadsDir.js';
 import studentRoutes from './routes/studentRoutes.js';
@@ -47,7 +48,8 @@ app.use('/uploads', express.static(UPLOADS_DIR));
 
 app.get('/health', async (_req, res) => {
   try {
-    await sequelize.authenticate();
+    const state = mongoose.connection.readyState;
+    if (state !== 1) throw new Error('not connected');
     return res.status(200).json({
       status: 'ok',
       database: 'connected',
@@ -126,7 +128,7 @@ const shutdown = (signal) => {
 
   server.close(async () => {
     try {
-      await sequelize.close();
+      await mongoose.connection.close();
       clearTimeout(forceTimer);
       process.exit(0);
     } catch (error) {

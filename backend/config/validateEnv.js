@@ -8,27 +8,13 @@ function warnOptional(label, configured) {
   }
 }
 
-function hasMysqlConfig() {
-  if (String(process.env.DATABASE_URL || process.env.MYSQL_URI || '').trim()) {
-    return true;
-  }
-  return Boolean(
-    String(process.env.MYSQL_HOST || '').trim() &&
-      String(process.env.MYSQL_DATABASE || '').trim()
-  );
-}
-
 export function validateProductionEnv() {
   if (process.env.NODE_ENV !== 'production') {
     return;
   }
 
-  const required = ['JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD'];
+  const required = ['JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'MONGODB_URI'];
   const missing = required.filter((key) => !isSet(key));
-
-  if (!hasMysqlConfig()) {
-    missing.push('DATABASE_URL (or MYSQL_URI)');
-  }
 
   if (missing.length > 0) {
     console.error(`Missing required production environment variables: ${missing.join(', ')}`);

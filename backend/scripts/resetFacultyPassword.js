@@ -1,12 +1,13 @@
 /**
- * Reset a faculty password in MySQL (forgot-password recovery).
+ * Reset a faculty password in MongoDB (forgot-password recovery).
  *
  * Usage (from project/server):
  *   node scripts/resetFacultyPassword.js <email> <newPassword>
  */
 import '../config/loadEnv.js';
-import connectDB, { sequelize } from '../config/db.js';
-import Faculty from '../models/Faculty.js';
+import connectDB from '../config/db.js';
+import mongoose from 'mongoose';
+import { Faculty } from '../models/index.js';
 
 const [, , emailArg, newPasswordArg] = process.argv;
 
@@ -27,7 +28,7 @@ async function main() {
   try {
     await connectDB();
 
-    const faculty = await Faculty.findOne({ where: { email } });
+    const faculty = await Faculty.findOne({ email });
     if (!faculty) {
       console.error(`No faculty found with email: ${email}`);
       process.exit(1);
@@ -41,7 +42,7 @@ async function main() {
     console.error('Error:', err.message);
     process.exit(1);
   } finally {
-    await sequelize.close();
+    await mongoose.connection.close();
     console.log('Connection closed');
   }
 }

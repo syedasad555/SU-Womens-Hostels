@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Search, Filter, ChevronLeft, ChevronRight, Trash2, AlertTriangle, Utensils, Upload, FileText, MessageSquare, Plane, Loader2, Download, Plus } from 'lucide-react';
 import ConfirmationDialog from '../components/ConfirmationDialog';
-import { uploadUrl } from '../utils/api';
 import FacultyMealStatsPage from './FacultyMealStatsPage';
 
 const STUDENT_DELETED_EVENT = 'studentRecordDeleted';
@@ -751,7 +750,7 @@ const FacultyPage = () => {
                                 {student.studentPhoto ? (
                                   <img
                                     className="h-10 w-10 rounded-full"
-                                    src={uploadUrl(student.studentPhoto)}
+                                    src={`/uploads/${student.studentPhoto}`}
                                     alt={student.studentName}
                                   />
                                 ) : (

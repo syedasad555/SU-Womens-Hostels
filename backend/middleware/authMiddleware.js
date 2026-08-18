@@ -1,25 +1,21 @@
 import jwt from 'jsonwebtoken';
-import Student from '../models/Student.js';
-import Faculty from '../models/Faculty.js';
+import { Student, Faculty } from '../models/index.js';
 import { toApiJson } from '../utils/apiSerialize.js';
-import { parseId } from '../utils/queryHelpers.js';
 
 function jwtSecret() {
   return process.env.JWT_SECRET || 'fallback_secret_key_for_development';
 }
 
 async function loadUserFromToken(decoded) {
-  const id = parseId(decoded.id);
+  const id = String(decoded.id ?? '').trim();
   if (!id) return null;
 
   if (decoded.type === 'faculty') {
-    const faculty = await Faculty.findByPk(id, {
-      attributes: { exclude: ['password'] },
-    });
+    const faculty = await Faculty.findById(id).select('-password');
     return faculty ? toApiJson(faculty) : null;
   }
 
-  const student = await Student.findByPk(id);
+  const student = await Student.findById(id);
   return student ? toApiJson(student) : null;
 }
 
@@ -55,10 +51,8 @@ const protectFaculty = async (req, res, next) => {
       return res.status(401).json({ message: 'Not authorized, faculty access required' });
     }
 
-    const id = parseId(decoded.id);
-    const faculty = id
-      ? await Faculty.findByPk(id, { attributes: { exclude: ['password'] } })
-      : null;
+    const id = String(decoded.id ?? '').trim();
+    const faculty = id ? await Faculty.findById(id).select('-password') : null;
 
     if (!faculty) {
       return res.status(401).json({ message: 'Faculty not found' });
@@ -93,10 +87,7 @@ const protectAdmin = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Admin access required' });
     }
 
-    req.admin = {
-      email: decoded.email,
-      role: 'admin',
-    };
+    req.admin = { email: decoded.email, role: 'admin' };
     return next();
   } catch (error) {
     console.error('protectAdmin:', error);

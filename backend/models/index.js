@@ -1,208 +1,167 @@
-import { DataTypes } from 'sequelize';
+import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import { sequelize } from '../config/sequelize.js';
 
-export const Student = sequelize.define(
-  'Student',
+const { Schema, model, models } = mongoose;
+
+/* ─── Student ─────────────────────────────────────────────────── */
+const studentSchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    studentName: { type: DataTypes.STRING(255), allowNull: false },
-    fatherName: { type: DataTypes.STRING(255), allowNull: false },
-    motherName: { type: DataTypes.STRING(255), allowNull: false, defaultValue: '' },
-    dateOfBirth: { type: DataTypes.DATEONLY, allowNull: false },
-    gender: { type: DataTypes.ENUM('Male', 'Female', 'Other'), allowNull: false },
-    branch: { type: DataTypes.STRING(100), allowNull: false },
-    year: {
-      type: DataTypes.ENUM('1st Year', '2nd Year', '3rd Year', '4th Year'),
-      allowNull: false,
-    },
-    section: { type: DataTypes.STRING(50), allowNull: false },
-    rollNumber: { type: DataTypes.STRING(100), allowNull: true, unique: true },
-    cgpa: { type: DataTypes.STRING(20), allowNull: true },
-    backlogs: { type: DataTypes.ENUM('yes', 'no'), defaultValue: 'no' },
-    backlogCount: { type: DataTypes.INTEGER.UNSIGNED, defaultValue: 0 },
-    email: { type: DataTypes.STRING(255), allowNull: false },
-    phone: { type: DataTypes.STRING(20), allowNull: false },
-    address: { type: DataTypes.TEXT, allowNull: false },
-    parentPhone: { type: DataTypes.STRING(20), allowNull: false },
-    parentOccupation: { type: DataTypes.STRING(255), allowNull: false },
-    guardianName: { type: DataTypes.STRING(255), allowNull: true },
-    guardianPhone: { type: DataTypes.STRING(20), allowNull: true },
-    feeAmount: { type: DataTypes.STRING(50), allowNull: true },
-    bloodGroup: { type: DataTypes.STRING(10), allowNull: false },
-    allergies: { type: DataTypes.STRING(500), defaultValue: 'None' },
-    medicalConditions: { type: DataTypes.STRING(500), defaultValue: 'None' },
-    hasHealthIssues: { type: DataTypes.ENUM('yes', 'no'), defaultValue: 'no' },
-    healthIssuesDescription: { type: DataTypes.TEXT, allowNull: true },
-    emergencyContact: { type: DataTypes.STRING(20), allowNull: false },
-    aadharNumber: { type: DataTypes.STRING(20), allowNull: true },
-    studentPhoto: { type: DataTypes.STRING(500), allowNull: true },
-    parentPhoto: { type: DataTypes.STRING(500), allowNull: true },
-    tenthCertificate: { type: DataTypes.STRING(500), allowNull: true },
-    paymentReceipt: { type: DataTypes.STRING(500), allowNull: true },
-    aadharCard: { type: DataTypes.STRING(500), allowNull: true },
-    paymentStatus: {
-      type: DataTypes.ENUM('Done', 'Not Done'),
-      allowNull: false,
-      defaultValue: 'Not Done',
-    },
-    pendingAmount: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
+    studentName: { type: String, required: true },
+    fatherName:  { type: String, required: true },
+    motherName:  { type: String, default: '' },
+    dateOfBirth: { type: String, required: true },
+    gender:      { type: String, enum: ['Male', 'Female', 'Other'], required: true },
+    branch:      { type: String, required: true },
+    year:        { type: String, enum: ['1st Year', '2nd Year', '3rd Year', '4th Year'], required: true },
+    section:     { type: String, required: true },
+    rollNumber:  { type: String, default: null, sparse: true },
+    cgpa:        { type: String, default: null },
+    backlogs:    { type: String, enum: ['yes', 'no'], default: 'no' },
+    backlogCount:{ type: Number, default: 0 },
+    email:       { type: String, required: true },
+    phone:       { type: String, required: true },
+    address:     { type: String, required: true },
+    parentPhone:     { type: String, required: true },
+    parentOccupation:{ type: String, required: true },
+    guardianName:    { type: String, default: null },
+    guardianPhone:   { type: String, default: null },
+    feeAmount:       { type: String, default: null },
+    bloodGroup:      { type: String, required: true },
+    allergies:       { type: String, default: 'None' },
+    medicalConditions:       { type: String, default: 'None' },
+    hasHealthIssues:         { type: String, enum: ['yes', 'no'], default: 'no' },
+    healthIssuesDescription: { type: String, default: null },
+    emergencyContact: { type: String, required: true },
+    aadharNumber:    { type: String, default: null },
+    studentPhoto:    { type: String, default: null },
+    parentPhoto:     { type: String, default: null },
+    tenthCertificate:{ type: String, default: null },
+    paymentReceipt:  { type: String, default: null },
+    aadharCard:      { type: String, default: null },
+    paymentStatus:   { type: String, enum: ['Done', 'Not Done'], default: 'Not Done' },
+    pendingAmount:   { type: Number, default: null },
   },
-  { tableName: 'students' }
+  { timestamps: true }
 );
 
-export const Faculty = sequelize.define(
-  'Faculty',
+studentSchema.index({ rollNumber: 1 }, { unique: true, sparse: true });
+
+/* ─── Faculty ─────────────────────────────────────────────────── */
+const facultySchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    name: { type: DataTypes.STRING(255), allowNull: false },
-    email: { type: DataTypes.STRING(255), allowNull: false, unique: true },
-    password: { type: DataTypes.STRING(255), allowNull: false },
-    department: { type: DataTypes.STRING(100), allowNull: false },
-    employeeId: { type: DataTypes.STRING(50), allowNull: false, unique: true },
-    designation: { type: DataTypes.STRING(100), allowNull: false },
-    phone: { type: DataTypes.STRING(20), allowNull: false },
-    isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
-    lastLogin: { type: DataTypes.DATE, allowNull: true },
-    role: { type: DataTypes.ENUM('admin', 'faculty'), defaultValue: 'faculty' },
+    name:        { type: String, required: true },
+    email:       { type: String, required: true, unique: true },
+    password:    { type: String, required: true },
+    department:  { type: String, required: true },
+    employeeId:  { type: String, required: true, unique: true },
+    designation: { type: String, required: true },
+    phone:       { type: String, required: true },
+    isActive:    { type: Boolean, default: true },
+    lastLogin:   { type: Date, default: null },
+    role:        { type: String, enum: ['admin', 'faculty'], default: 'faculty' },
   },
-  { tableName: 'faculty' }
+  { timestamps: true }
 );
 
-Faculty.beforeCreate(async (faculty) => {
-  if (faculty.password) {
+facultySchema.pre('save', async function () {
+  if (this.isModified('password')) {
     const salt = await bcrypt.genSalt(12);
-    faculty.password = await bcrypt.hash(faculty.password, salt);
+    this.password = await bcrypt.hash(this.password, salt);
   }
 });
 
-Faculty.beforeUpdate(async (faculty) => {
-  if (faculty.changed('password') && faculty.password) {
-    const salt = await bcrypt.genSalt(12);
-    faculty.password = await bcrypt.hash(faculty.password, salt);
-  }
-});
-
-Faculty.prototype.comparePassword = async function comparePassword(candidate) {
+facultySchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);
 };
 
-Faculty.prototype.updateLastLogin = async function updateLastLogin() {
+facultySchema.methods.updateLastLogin = async function () {
   this.lastLogin = new Date();
   return this.save();
 };
 
-export const Complaint = sequelize.define(
-  'Complaint',
+/* ─── Complaint ───────────────────────────────────────────────── */
+const complaintSchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    name: { type: DataTypes.STRING(255), allowNull: false },
-    rollNumber: { type: DataTypes.STRING(100), allowNull: false },
-    phone: { type: DataTypes.STRING(20), allowNull: false },
-    message: { type: DataTypes.TEXT, allowNull: false },
-    status: {
-      type: DataTypes.ENUM('open', 'in_review', 'resolved'),
-      defaultValue: 'open',
-    },
+    name:       { type: String, required: true },
+    rollNumber: { type: String, required: true },
+    phone:      { type: String, required: true },
+    message:    { type: String, required: true },
+    status:     { type: String, enum: ['open', 'in_review', 'resolved'], default: 'open' },
   },
-  { tableName: 'complaints' }
+  { timestamps: true }
 );
 
-export const MealSelection = sequelize.define(
-  'MealSelection',
+/* ─── MealSelection ───────────────────────────────────────────── */
+const mealSelectionSchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    studentId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
-    date: { type: DataTypes.DATEONLY, allowNull: false },
-    mealType: { type: DataTypes.ENUM('veg', 'non-veg'), allowNull: false },
-    weekNumber: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    studentId:  { type: Schema.Types.ObjectId, ref: 'Student', required: true },
+    date:       { type: String, required: true },
+    mealType:   { type: String, enum: ['veg', 'non-veg'], required: true },
+    weekNumber: { type: Number, required: true },
   },
-  {
-    tableName: 'meal_selections',
-    indexes: [{ unique: true, fields: ['student_id', 'date'] }],
-  }
+  { timestamps: true }
 );
 
-export const OutingPermission = sequelize.define(
-  'OutingPermission',
+mealSelectionSchema.index({ studentId: 1, date: 1 }, { unique: true });
+
+/* ─── OutingPermission ────────────────────────────────────────── */
+const outingPermissionSchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    outingOut: { type: DataTypes.DATE, allowNull: false },
-    outingIn: { type: DataTypes.DATE, allowNull: false },
-    createdBy: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    outingOut: { type: Date, required: true },
+    outingIn:  { type: Date, required: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'Faculty', required: true },
   },
-  { tableName: 'outing_permissions' }
+  { timestamps: true }
 );
 
-export const OutingPermissionMember = sequelize.define(
-  'OutingPermissionMember',
+/* ─── OutingPermissionMember ──────────────────────────────────── */
+const outingPermissionMemberSchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    permissionId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
-    rollNumber: { type: DataTypes.STRING(100), allowNull: false },
-    studentName: { type: DataTypes.STRING(255), defaultValue: '' },
-    studentPhone: { type: DataTypes.STRING(20), defaultValue: '' },
-    parentPhone: { type: DataTypes.STRING(20), defaultValue: '' },
-    block: { type: DataTypes.STRING(100), defaultValue: '' },
-    ok: { type: DataTypes.BOOLEAN, defaultValue: false },
-    feedback: { type: DataTypes.TEXT, defaultValue: '' },
-    requestId: { type: DataTypes.STRING(255), defaultValue: '' },
-    httpStatus: { type: DataTypes.INTEGER, allowNull: true },
+    permissionId: { type: Schema.Types.ObjectId, ref: 'OutingPermission', required: true },
+    rollNumber:   { type: String, required: true },
+    studentName:  { type: String, default: '' },
+    studentPhone: { type: String, default: '' },
+    parentPhone:  { type: String, default: '' },
+    block:        { type: String, default: '' },
+    ok:           { type: Boolean, default: false },
+    feedback:     { type: String, default: '' },
+    requestId:    { type: String, default: '' },
+    httpStatus:   { type: Number, default: null },
   },
-  { tableName: 'outing_permission_members' }
+  { timestamps: true }
 );
 
-export const CSVUpload = sequelize.define(
-  'CSVUpload',
+/* ─── CSVUpload ───────────────────────────────────────────────── */
+const csvUploadSchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    type: { type: DataTypes.ENUM('rollNumbers', 'adminNumbers'), allowNull: false },
-    numbers: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
-    uploadDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
-    isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
+    type:       { type: String, enum: ['rollNumbers', 'adminNumbers'], required: true },
+    numbers:    { type: [String], default: [] },
+    uploadDate: { type: Date, default: Date.now },
+    isActive:   { type: Boolean, default: true },
   },
-  { tableName: 'csv_uploads' }
+  { timestamps: true }
 );
 
-export const SystemAdmin = sequelize.define(
-  'SystemAdmin',
+/* ─── SystemAdmin ─────────────────────────────────────────────── */
+const systemAdminSchema = new Schema(
   {
-    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
-    email: { type: DataTypes.STRING(255), allowNull: false, unique: true },
-    passwordHash: { type: DataTypes.STRING(255), allowNull: false },
+    email:        { type: String, required: true, unique: true },
+    passwordHash: { type: String, required: true },
   },
-  { tableName: 'system_admins' }
+  { timestamps: true }
 );
 
-Student.hasMany(MealSelection, { foreignKey: 'studentId', as: 'mealSelections' });
-MealSelection.belongsTo(Student, { foreignKey: 'studentId', as: 'student' });
-
-Faculty.hasMany(OutingPermission, { foreignKey: 'createdBy', as: 'outingPermissions' });
-OutingPermission.belongsTo(Faculty, { foreignKey: 'createdBy', as: 'creator' });
-
-OutingPermission.hasMany(OutingPermissionMember, {
-  foreignKey: 'permissionId',
-  as: 'members',
-  onDelete: 'CASCADE',
-});
-OutingPermissionMember.belongsTo(OutingPermission, {
-  foreignKey: 'permissionId',
-  as: 'permission',
-});
-
-export async function syncModels() {
-  await sequelize.sync();
-}
+/* ─── Exports ─────────────────────────────────────────────────── */
+export const Student               = models.Student               || model('Student', studentSchema);
+export const Faculty               = models.Faculty               || model('Faculty', facultySchema);
+export const Complaint             = models.Complaint             || model('Complaint', complaintSchema);
+export const MealSelection         = models.MealSelection         || model('MealSelection', mealSelectionSchema);
+export const OutingPermission      = models.OutingPermission      || model('OutingPermission', outingPermissionSchema);
+export const OutingPermissionMember= models.OutingPermissionMember|| model('OutingPermissionMember', outingPermissionMemberSchema);
+export const CSVUpload             = models.CSVUpload             || model('CSVUpload', csvUploadSchema);
+export const SystemAdmin           = models.SystemAdmin           || model('SystemAdmin', systemAdminSchema);
 
 export default {
-  sequelize,
-  Student,
-  Faculty,
-  Complaint,
-  MealSelection,
-  OutingPermission,
-  OutingPermissionMember,
-  CSVUpload,
-  SystemAdmin,
-  syncModels,
+  Student, Faculty, Complaint, MealSelection,
+  OutingPermission, OutingPermissionMember, CSVUpload, SystemAdmin,
 };

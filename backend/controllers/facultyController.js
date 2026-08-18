@@ -1,9 +1,8 @@
 import crypto from 'crypto';
-import Faculty from '../models/Faculty.js';
+import { Faculty } from '../models/index.js';
 import jwt from 'jsonwebtoken';
 import { sendOtpEmail } from '../utils/otpEmailService.js';
 import { toApiJson } from '../utils/apiSerialize.js';
-import { parseId } from '../utils/queryHelpers.js';
 
 const facultyOtpStore = new Map();
 
@@ -43,280 +42,128 @@ function generateOtpCode(length) {
 }
 
 function getOtpEmailConfig() {
-  const otpTo =
-    getEnvString('FACULTY_OTP_TO_EMAIL') ||
-    getEnvString('ADMIN_OTP_TO_EMAIL');
-  const otpFrom =
-    getEnvString('FACULTY_OTP_FROM_EMAIL') ||
-    getEnvString('ADMIN_OTP_FROM_EMAIL') ||
-    getEnvString('EMAIL_USER');
+  const otpTo = getEnvString('FACULTY_OTP_TO_EMAIL') || getEnvString('ADMIN_OTP_TO_EMAIL');
+  const otpFrom = getEnvString('FACULTY_OTP_FROM_EMAIL') || getEnvString('ADMIN_OTP_FROM_EMAIL') || getEnvString('EMAIL_USER');
   return { otpTo, otpFrom };
 }
 
-// @desc    Login faculty
-// @route   POST /api/auth/faculty/login
-// @access  Public
 export const loginFaculty = async (req, res) => {
   try {
-    
     const { email, password } = req.body;
-
-    // Validate input
     if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email and password are required'
-      });
+      return res.status(400).json({ success: false, message: 'Email and password are required' });
     }
 
-    // Find faculty by email
-    const faculty = await Faculty.findOne({
-      where: {
-        email: email.toLowerCase().trim(),
-        isActive: true,
-      },
-    });
+    const faculty = await Faculty.findOne({ email: email.toLowerCase().trim(), isActive: true });
+    if (!faculty) return res.status(401).json({ success: false, message: 'Invalid email or password' });
 
-    if (!faculty) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password'
-      });
-    }
-
-    // Check password
     const isPasswordValid = await faculty.comparePassword(password);
+    if (!isPasswordValid) return res.status(401).json({ success: false, message: 'Invalid email or password' });
 
-    if (!isPasswordValid) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password'
-      });
-    }
-
-    // Update last login
     await faculty.updateLastLogin();
 
-
-    // Create JWT token
     const token = jwt.sign(
-      {
-        id: String(faculty.id),
-        email: faculty.email,
-        name: faculty.name,
-        role: faculty.role,
-        type: 'faculty',
-      },
+      { id: String(faculty._id), email: faculty.email, name: faculty.name, role: faculty.role, type: 'faculty' },
       process.env.JWT_SECRET || 'fallback_secret_key_for_development',
       { expiresIn: '24h' }
     );
 
     res.json({
-      success: true,
-      message: 'Login successful',
-      token,
+      success: true, message: 'Login successful', token,
       faculty: {
-        _id: String(faculty.id),
-        name: faculty.name,
-        email: faculty.email,
-        department: faculty.department,
-        employeeId: faculty.employeeId,
-        designation: faculty.designation,
-        role: faculty.role,
-        lastLogin: faculty.lastLogin,
+        _id: String(faculty._id), name: faculty.name, email: faculty.email, department: faculty.department,
+        employeeId: faculty.employeeId, designation: faculty.designation, role: faculty.role, lastLogin: faculty.lastLogin,
       },
     });
-
   } catch (error) {
     console.error('Error in faculty login:', error);
-    res.status(500).json({ 
-      success: false,
-      message: 'Server Error',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
+    res.status(500).json({ success: false, message: 'Server Error', error: process.env.NODE_ENV === 'development' ? error.message : undefined });
   }
 };
 
-// @desc    Get current faculty profile
-// @route   GET /api/auth/faculty/profile
-// @access  Private
 export const getFacultyProfile = async (req, res) => {
   try {
-    const id = parseId(req.user._id ?? req.user.id);
-    const faculty = id
-      ? await Faculty.findByPk(id, { attributes: { exclude: ['password'] } })
-      : null;
-
-    if (!faculty) {
-      return res.status(404).json({
-        success: false,
-        message: 'Faculty not found',
-      });
-    }
-
-    res.json({
-      success: true,
-      faculty: toApiJson(faculty),
-    });
+    const id = String(req.user._id ?? req.user.id ?? '').trim();
+    const faculty = id ? await Faculty.findById(id).select('-password') : null;
+    if (!faculty) return res.status(404).json({ success: false, message: 'Faculty not found' });
+    res.json({ success: true, faculty: toApiJson(faculty) });
   } catch (error) {
     console.error('Error getting faculty profile:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Server Error'
-    });
+    res.status(500).json({ success: false, message: 'Server Error' });
   }
 };
 
-// @desc    Logout faculty (client-side token removal)
-// @route   POST /api/auth/faculty/logout
-// @access  Private
-export const logoutFaculty = async (req, res) => {
-  try {
-    // In a stateless JWT system, logout is handled client-side
-    // This endpoint can be used for logging or cleanup if needed
-    res.json({
-      success: true,
-      message: 'Logout successful'
-    });
-  } catch (error) {
-    console.error('Error in faculty logout:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Server Error'
-    });
-  }
+export const logoutFaculty = async (_req, res) => {
+  res.json({ success: true, message: 'Logout successful' });
 };
 
-// @desc    Request OTP to update faculty email/password (login page)
-// @route   POST /api/auth/faculty/otp/request
-// @access  Public (requires current credentials)
 export const requestFacultyCredentialOtp = async (req, res) => {
   try {
     const { currentEmail, currentPassword } = req.body || {};
-
     const { otpTo, otpFrom } = getOtpEmailConfig();
     if (!otpTo || !otpFrom) {
-      return res.status(503).json({
-        success: false,
-        message:
-          'OTP email is not configured. Set FACULTY_OTP_TO_EMAIL / ADMIN_OTP_TO_EMAIL and FACULTY_OTP_FROM_EMAIL / ADMIN_OTP_FROM_EMAIL in server .env.',
-      });
+      return res.status(503).json({ success: false, message: 'OTP email is not configured. Set FACULTY_OTP_TO_EMAIL / ADMIN_OTP_TO_EMAIL and FACULTY_OTP_FROM_EMAIL / ADMIN_OTP_FROM_EMAIL in server .env.' });
     }
-
     if (!currentEmail || !currentPassword) {
-      return res.status(400).json({
-        success: false,
-        message: 'Current email and password are required.',
-      });
+      return res.status(400).json({ success: false, message: 'Current email and password are required.' });
     }
 
     const facultyEmailLower = String(currentEmail).trim().toLowerCase();
-    const faculty = await Faculty.findOne({
-      where: { email: facultyEmailLower, isActive: true },
-    });
-
+    const faculty = await Faculty.findOne({ email: facultyEmailLower, isActive: true });
     if (!faculty || !(await faculty.comparePassword(currentPassword))) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password.',
-      });
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
     const otpLength = readEnvNumber('FACULTY_OTP_LENGTH') ?? readEnvNumber('ADMIN_OTP_LENGTH');
     const ttlMs = readEnvNumber('FACULTY_OTP_TTL_MS') ?? readEnvNumber('ADMIN_OTP_TTL_MS') ?? 120000;
-
     const otpCode = generateOtpCode(otpLength);
     const otpId = crypto.randomUUID();
     const expiresAt = Date.now() + ttlMs;
 
     facultyOtpStore.set(otpId, {
-      otpId,
-      otpHash: hashSha256(otpCode),
-      expiresAt,
-      purpose: 'faculty_credential_update',
-      facultyId: String(faculty.id),
-      facultyEmail: facultyEmailLower,
+      otpId, otpHash: hashSha256(otpCode), expiresAt, purpose: 'faculty_credential_update',
+      facultyId: String(faculty._id), facultyEmail: facultyEmailLower,
     });
 
     try {
-      await sendOtpEmail({
-        to: otpTo,
-        from: otpFrom,
-        otp: otpCode,
-        purpose: 'Faculty credential update',
-      });
+      await sendOtpEmail({ to: otpTo, from: otpFrom, otp: otpCode, purpose: 'Faculty credential update' });
     } catch (mailError) {
       facultyOtpStore.delete(otpId);
       console.error('requestFacultyCredentialOtp mail:', mailError);
       const msg = String(mailError?.message || '');
       if (msg.includes('BadCredentials') || msg.includes('535')) {
-        return res.status(503).json({
-          success: false,
-          message:
-            'Gmail rejected the app password. Regenerate an app password for EMAIL_USER in Google Account → Security → App passwords, update EMAIL_PASS in .env (no spaces), and restart the server.',
-        });
+        return res.status(503).json({ success: false, message: 'Gmail rejected the app password. Regenerate an app password for EMAIL_USER.' });
       }
       if (mailError?.code === 'ETIMEOUT' || msg.includes('ETIMEOUT')) {
-        return res.status(503).json({
-          success: false,
-          message:
-            'Email server timed out. Check your network or set EMAIL_SMTP_HOST in .env to a Gmail SMTP IP.',
-        });
+        return res.status(503).json({ success: false, message: 'Email server timed out.' });
       }
-      return res.status(500).json({
-        success: false,
-        message: 'Failed to send OTP email. Check EMAIL_USER, EMAIL_PASS, and server logs.',
-      });
+      return res.status(500).json({ success: false, message: 'Failed to send OTP email.' });
     }
 
-    return res.json({
-      success: true,
-      message: `OTP sent to ${otpTo}.`,
-      otpId,
-      expiresInMs: ttlMs,
-    });
+    return res.json({ success: true, message: `OTP sent to ${otpTo}.`, otpId, expiresInMs: ttlMs });
   } catch (error) {
     console.error('requestFacultyCredentialOtp:', error);
     return res.status(500).json({ success: false, message: 'Failed to send OTP.' });
   }
 };
 
-// @desc    Verify faculty credential OTP
-// @route   POST /api/auth/faculty/otp/verify
-// @access  Public
 export const verifyFacultyCredentialOtp = async (req, res) => {
   try {
     const { otpId, otp } = req.body || {};
-    if (!otpId || !otp) {
-      return res.status(400).json({ success: false, message: 'otpId and otp are required.' });
-    }
+    if (!otpId || !otp) return res.status(400).json({ success: false, message: 'otpId and otp are required.' });
 
     const rec = facultyOtpStore.get(otpId);
-    if (!rec) {
-      return res.status(400).json({ success: false, message: 'Invalid OTP request.' });
-    }
-    if (Date.now() > rec.expiresAt) {
-      facultyOtpStore.delete(otpId);
-      return res.status(400).json({ success: false, message: 'OTP expired.' });
-    }
+    if (!rec) return res.status(400).json({ success: false, message: 'Invalid OTP request.' });
+    if (Date.now() > rec.expiresAt) { facultyOtpStore.delete(otpId); return res.status(400).json({ success: false, message: 'OTP expired.' }); }
 
-    const ok = timingSafeEqualStrings(hashSha256(otp), rec.otpHash);
-    if (!ok) {
+    if (!timingSafeEqualStrings(hashSha256(otp), rec.otpHash)) {
       return res.status(401).json({ success: false, message: 'Invalid OTP.' });
     }
-
     facultyOtpStore.delete(otpId);
 
-    const otpJwtExpire =
-      getEnvString('FACULTY_OTP_JWT_EXPIRE') || getEnvString('ADMIN_OTP_JWT_EXPIRE') || '10m';
+    const otpJwtExpire = getEnvString('FACULTY_OTP_JWT_EXPIRE') || getEnvString('ADMIN_OTP_JWT_EXPIRE') || '10m';
     const otpToken = jwt.sign(
-      {
-        type: 'faculty_otp',
-        purpose: 'faculty_credential_update',
-        otpId,
-        facultyId: rec.facultyId,
-        facultyEmail: rec.facultyEmail,
-      },
+      { type: 'faculty_otp', purpose: 'faculty_credential_update', otpId, facultyId: rec.facultyId, facultyEmail: rec.facultyEmail },
       process.env.JWT_SECRET || 'fallback_secret_key_for_development',
       { expiresIn: otpJwtExpire }
     );
@@ -328,38 +175,24 @@ export const verifyFacultyCredentialOtp = async (req, res) => {
   }
 };
 
-// @desc    Apply faculty credential update after OTP verification
-// @route   POST /api/auth/faculty/account/update
-// @access  Public (requires otpToken)
 export const updateFacultyCredentials = async (req, res) => {
   try {
     const { otpToken, newEmail, newPassword } = req.body || {};
-    if (!otpToken) {
-      return res.status(400).json({ success: false, message: 'otpToken is required.' });
-    }
+    if (!otpToken) return res.status(400).json({ success: false, message: 'otpToken is required.' });
 
-    const decoded = jwt.verify(
-      otpToken,
-      process.env.JWT_SECRET || 'fallback_secret_key_for_development'
-    );
-
+    const decoded = jwt.verify(otpToken, process.env.JWT_SECRET || 'fallback_secret_key_for_development');
     if (decoded?.type !== 'faculty_otp' || decoded?.purpose !== 'faculty_credential_update') {
       return res.status(401).json({ success: false, message: 'Invalid otpToken.' });
     }
 
-    const facultyId = parseId(decoded.facultyId);
-    const faculty = facultyId ? await Faculty.findByPk(facultyId) : null;
-    if (!faculty || !faculty.isActive) {
-      return res.status(404).json({ success: false, message: 'Faculty record not found.' });
-    }
-
+    const faculty = await Faculty.findById(decoded.facultyId);
+    if (!faculty || !faculty.isActive) return res.status(404).json({ success: false, message: 'Faculty record not found.' });
     if (String(faculty.email).toLowerCase() !== String(decoded.facultyEmail).toLowerCase()) {
       return res.status(401).json({ success: false, message: 'Faculty session mismatch.' });
     }
 
     const changeEmail = !!(newEmail && String(newEmail).trim());
     const changePassword = !!(newPassword && String(newPassword).trim());
-
     if (!changeEmail && !changePassword) {
       return res.status(400).json({ success: false, message: 'Enter a new email or password to update.' });
     }
@@ -367,8 +200,8 @@ export const updateFacultyCredentials = async (req, res) => {
     if (changeEmail) {
       const newEmailLower = String(newEmail).trim().toLowerCase();
       if (newEmailLower !== faculty.email.toLowerCase()) {
-        const taken = await Faculty.findOne({ where: { email: newEmailLower } });
-        if (taken && taken.id !== faculty.id) {
+        const taken = await Faculty.findOne({ email: newEmailLower });
+        if (taken && String(taken._id) !== String(faculty._id)) {
           return res.status(400).json({ success: false, message: 'Email already in use.' });
         }
       }
@@ -377,16 +210,12 @@ export const updateFacultyCredentials = async (req, res) => {
 
     if (changePassword) {
       if (String(newPassword).length < 6) {
-        return res.status(400).json({
-          success: false,
-          message: 'New password is required (min 6 characters).',
-        });
+        return res.status(400).json({ success: false, message: 'New password is required (min 6 characters).' });
       }
       faculty.password = String(newPassword);
     }
 
     await faculty.save();
-
     return res.json({ success: true, message: 'Faculty credentials updated successfully.' });
   } catch (error) {
     console.error('updateFacultyCredentials:', error);

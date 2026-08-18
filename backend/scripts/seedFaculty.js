@@ -6,8 +6,9 @@
  *   npm run seed-faculty
  */
 import '../config/loadEnv.js';
-import connectDB, { sequelize } from '../config/db.js';
-import Faculty from '../models/Faculty.js';
+import connectDB from '../config/db.js';
+import mongoose from 'mongoose';
+import { Faculty } from '../models/index.js';
 
 function requireEnv(name) {
   const value = String(process.env[name] ?? '').trim();
@@ -40,26 +41,20 @@ const seedFaculty = async () => {
     await connectDB();
 
     if (process.env.FACULTY_SEED_RESET === 'true') {
-      await Faculty.destroy({ where: {}, truncate: false });
+      await Faculty.deleteMany({});
       console.log('Cleared existing faculty records (FACULTY_SEED_RESET=true).');
     }
 
-    const existing = await Faculty.findOne({ where: { email } });
+    const existing = await Faculty.findOne({ email });
     if (existing) {
       console.log(`Faculty already exists for ${email}. No changes made.`);
       return;
     }
 
     const faculty = await Faculty.create({
-      name,
-      email,
-      password,
-      department,
-      employeeId,
+      name, email, password, department, employeeId,
       designation: process.env.FACULTY_SEED_DESIGNATION || 'Administrator',
-      phone,
-      role: 'admin',
-      isActive: true,
+      phone, role: 'admin', isActive: true,
     });
 
     console.log(`Faculty admin created: ${faculty.name} (${faculty.email})`);
@@ -68,7 +63,7 @@ const seedFaculty = async () => {
     console.error('Error seeding faculty:', error.message);
     process.exit(1);
   } finally {
-    await sequelize.close();
+    await mongoose.connection.close();
     console.log('Database connection closed');
   }
 };

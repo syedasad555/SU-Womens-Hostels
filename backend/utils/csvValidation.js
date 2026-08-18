@@ -1,4 +1,4 @@
-import CSVUpload from '../models/CSVUpload.js';
+import { CSVUpload } from '../models/index.js';
 
 export const validateStudentNumber = async (year, rollNumber) => {
   try {
@@ -13,9 +13,7 @@ export const validateStudentNumber = async (year, rollNumber) => {
       numberField = 'roll number';
     }
 
-    const csvUpload = await CSVUpload.findOne({
-      where: { type: csvType, isActive: true },
-    });
+    const csvUpload = await CSVUpload.findOne({ type: csvType, isActive: true });
 
     if (!csvUpload) {
       return {
@@ -34,15 +32,9 @@ export const validateStudentNumber = async (year, rollNumber) => {
       };
     }
 
-    return {
-      isValid: true,
-      message: 'Number validated successfully',
-    };
+    return { isValid: true, message: 'Number validated successfully' };
   } catch (error) {
     console.error('Error validating student number:', error);
-    return {
-      isValid: false,
-      message: 'Error validating number. Please try again.',
-    };
+    return { isValid: false, message: 'Error validating number. Please try again.' };
   }
 };

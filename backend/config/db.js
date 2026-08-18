@@ -1,16 +1,24 @@
-import { sequelize, getMysqlLabel } from './sequelize.js';
+import './loadEnv.js';
+import mongoose from 'mongoose';
 
 const connectDB = async () => {
+  const uri = String(process.env.MONGODB_URI || process.env.MONGO_URI || '').trim();
+  if (!uri) {
+    console.error('MONGODB_URI is not set in environment variables.');
+    process.exit(1);
+  }
   try {
-    await sequelize.authenticate();
-    const { syncModels } = await import('../models/index.js');
-    await syncModels();
-    console.log(`Database connected: ${getMysqlLabel()}`);
+    await mongoose.connect(uri);
+    console.log('MongoDB connected:', mongoose.connection.host);
   } catch (error) {
-    console.error(`Database connection error: ${error.message}`);
+    console.error(`MongoDB connection error: ${error.message}`);
     process.exit(1);
   }
 };
 
 export default connectDB;
-export { sequelize };
+
+/** For health check */
+export function getMongooseConnection() {
+  return mongoose.connection;
+}
